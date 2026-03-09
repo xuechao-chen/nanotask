@@ -1,0 +1,284 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  background: transparent;
+  user-select: none;
+}
+
+/* Collapsed strip */
+body.collapsed {
+  background: transparent;
+  cursor: pointer;
+}
+
+body.collapsed .strip {
+  display: block;
+}
+
+body.collapsed .timeline {
+  display: none;
+}
+
+/* Expanded timeline */
+body.expanded {
+  background: #1a1a2e;
+}
+
+body.expanded .strip {
+  display: none;
+}
+
+body.expanded .timeline {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* The thin visible strip in collapsed mode */
+.strip {
+  width: 4px;
+  height: 100%;
+  background: rgba(100, 100, 180, 0.4);
+  display: block;
+}
+
+.strip:hover {
+  background: rgba(100, 100, 180, 0.7);
+}
+
+/* Header */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid #2a2a4a;
+  flex-shrink: 0;
+}
+
+.header .app-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #8888cc;
+  letter-spacing: 0.5px;
+}
+
+.header .actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.header .actions button {
+  background: none;
+  border: none;
+  color: #6c6c8a;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 2px 4px;
+  border-radius: 3px;
+}
+
+.header .actions button:hover {
+  color: #e0e0e0;
+  background: #2a2a4a;
+}
+
+/* Slots container */
+.slots {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.slots::-webkit-scrollbar {
+  width: 4px;
+}
+
+.slots::-webkit-scrollbar-thumb {
+  background: #2a2a4a;
+  border-radius: 2px;
+}
+
+/* Individual slot */
+.slot {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 12px;
+  position: relative;
+  border-left: 2px solid transparent;
+}
+
+.slot:hover {
+  background: #1e1e36;
+}
+
+.slot.current {
+  border-left-color: #ff4444;
+}
+
+.slot .time-label {
+  width: 50px;
+  flex-shrink: 0;
+  color: #6c6c8a;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.slot .slot-content {
+  flex: 1;
+  min-width: 0;
+  padding-left: 8px;
+}
+
+/* Empty slot - clickable area */
+.slot .slot-empty {
+  width: 100%;
+  height: 20px;
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+.slot .slot-empty:hover {
+  background: #2a2a4a;
+}
+
+/* Task item */
+.task-item {
+  display: flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 3px;
+  cursor: pointer;
+  gap: 6px;
+}
+
+.task-item:hover {
+  background: #2a2a4a;
+}
+
+.task-item .task-title {
+  color: #e0e0e0;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-item.completed .task-title {
+  color: #555;
+  text-decoration: line-through;
+}
+
+.task-item .task-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8888cc;
+  flex-shrink: 0;
+}
+
+.task-item.completed .task-dot {
+  background: #444;
+}
+
+/* Inline input for adding tasks */
+.slot-input {
+  width: 100%;
+  background: #2a2a4a;
+  border: 1px solid #4a4a6a;
+  border-radius: 3px;
+  color: #e0e0e0;
+  font-size: 13px;
+  padding: 2px 6px;
+  outline: none;
+  font-family: inherit;
+}
+
+.slot-input:focus {
+  border-color: #8888cc;
+}
+
+/* Drag over indicator */
+.slot.drag-over {
+  background: #2a2a4a;
+  border-left-color: #8888cc;
+}
+
+/* Context menu */
+.context-menu {
+  position: fixed;
+  background: #2a2a4a;
+  border: 1px solid #3a3a5a;
+  border-radius: 4px;
+  padding: 4px 0;
+  z-index: 1000;
+  min-width: 100px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.context-menu .menu-item {
+  padding: 6px 16px;
+  color: #e0e0e0;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.context-menu .menu-item:hover {
+  background: #3a3a5a;
+}
+
+.context-menu .menu-item.danger {
+  color: #ff6b6b;
+}
+
+/* Current time indicator line */
+.time-indicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #ff4444;
+  z-index: 10;
+  pointer-events: none;
+}
+
+/* Settings panel */
+.settings-panel {
+  display: none;
+  padding: 12px;
+  border-bottom: 1px solid #2a2a4a;
+}
+
+.settings-panel.visible {
+  display: block;
+}
+
+.settings-panel label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #8888aa;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.settings-panel input[type="number"] {
+  width: 50px;
+  background: #2a2a4a;
+  border: 1px solid #3a3a5a;
+  border-radius: 3px;
+  color: #e0e0e0;
+  padding: 2px 4px;
+  font-size: 12px;
+  text-align: center;
+}

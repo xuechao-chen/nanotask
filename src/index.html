@@ -4,8 +4,36 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NanoTask</title>
+  <link rel="stylesheet" href="style.css">
 </head>
-<body>
-  <h1>NanoTask</h1>
+<body class="collapsed">
+  <!-- Collapsed strip -->
+  <div class="strip"></div>
+
+  <!-- Expanded timeline -->
+  <div class="timeline">
+    <div class="header">
+      <span class="app-name">NanoTask</span>
+      <div class="actions">
+        <button id="btn-settings" title="Settings">&#9881;</button>
+        <span id="current-date"></span>
+      </div>
+    </div>
+
+    <div class="settings-panel" id="settings-panel">
+      <label>
+        Start hour
+        <input type="number" id="start-hour" min="0" max="23">
+      </label>
+      <label>
+        End hour
+        <input type="number" id="end-hour" min="1" max="24">
+      </label>
+    </div>
+
+    <div class="slots" id="slots"></div>
+  </div>
+
+  <script type="module" src="app.js"></script>
 </body>
 </html>
