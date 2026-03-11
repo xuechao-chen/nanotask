@@ -12,13 +12,21 @@
 
   <!-- Expanded timeline -->
   <div class="timeline">
+    <div class="resize-edge" id="resize-edge"></div>
     <div class="header">
       <span class="app-name">NanoTask</span>
+      <div class="header-center">
+        <span id="current-date" class="date-label" title="Click to pick date"></span>
+      </div>
       <div class="actions">
         <button id="btn-settings" title="Settings">&#9881;</button>
-        <span id="current-date"></span>
+        <button id="btn-pin" class="pin-btn" title="Pin window"><svg class="pin-icon" viewBox="0 0 16 16" width="14" height="14"><path d="M10.5 1.5L7 5 4.5 4 2 6.5l3 3-3.5 5 5-3.5 3 3L12 11l-1-2.5 3.5-3.5z" fill="currentColor"/></svg></button>
+        <button id="btn-close" class="close-btn" title="Quit">&#10005;</button>
       </div>
     </div>
+
+    <!-- Datepicker dropdown -->
+    <div class="datepicker" id="datepicker"></div>
 
     <div class="settings-panel" id="settings-panel">
       <label>
@@ -29,6 +37,33 @@
         End hour
         <input type="number" id="end-hour" min="1" max="24">
       </label>
+      <label>
+        Strip color
+        <div class="strip-color-group">
+          <input type="color" id="strip-color">
+          <input type="range" id="strip-opacity" min="0" max="100" step="1">
+          <span id="strip-opacity-label" class="opacity-label">30%</span>
+        </div>
+      </label>
+      <label>
+        Width
+        <div class="width-setting-group">
+          <input type="range" id="expand-width" min="280" max="600" step="10">
+          <span id="expand-width-label" class="opacity-label">280px</span>
+        </div>
+      </label>
+    </div>
+
+    <!-- Pinned tasks area -->
+    <div class="global-tasks-section" id="global-tasks-section">
+      <div class="global-tasks-header" id="global-tasks-toggle">
+        <span class="global-tasks-arrow" id="global-tasks-arrow">&#9660;</span>
+        <span>Pinned Tasks</span>
+        <button class="global-tasks-add-btn" id="global-tasks-add-btn" title="Add pinned task">+</button>
+      </div>
+      <div class="global-tasks-body" id="global-tasks-body">
+        <div class="global-tasks-list" id="global-tasks-list"></div>
+      </div>
     </div>
 
     <div class="slots" id="slots"></div>

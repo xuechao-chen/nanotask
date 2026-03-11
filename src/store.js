@@ -14,6 +14,7 @@ function generateId() {
 const Store = {
   config: null,
   dayData: null,
+  globalTasks: null,
 
   async loadConfig() {
     this.config = await invoke('load_config');
@@ -37,11 +38,63 @@ const Store = {
     }
   },
 
-  async addTask(slot, title) {
+  async loadGlobalTasks() {
+    this.globalTasks = await invoke('load_global_tasks');
+    return this.globalTasks;
+  },
+
+  async saveGlobalTasks() {
+    if (this.globalTasks) {
+      await invoke('save_global_tasks', { data: this.globalTasks });
+    }
+  },
+
+  async addGlobalTask(title) {
+    if (!this.globalTasks) this.globalTasks = { tasks: [] };
+    const task = {
+      id: generateId(),
+      title,
+      completed: false,
+      createdAt: new Date().toISOString(),
+    };
+    this.globalTasks.tasks.push(task);
+    await this.saveGlobalTasks();
+    return task;
+  },
+
+  async deleteGlobalTask(id) {
+    if (!this.globalTasks) return;
+    this.globalTasks.tasks = this.globalTasks.tasks.filter(t => t.id !== id);
+    await this.saveGlobalTasks();
+  },
+
+  async toggleGlobalTask(id) {
+    if (!this.globalTasks) return;
+    const task = this.globalTasks.tasks.find(t => t.id === id);
+    if (task) {
+      task.completed = !task.completed;
+      task.completedAt = task.completed ? new Date().toISOString() : null;
+      await this.saveGlobalTasks();
+    }
+    return task;
+  },
+
+  async updateGlobalTask(id, updates) {
+    if (!this.globalTasks) return;
+    const task = this.globalTasks.tasks.find(t => t.id === id);
+    if (task) {
+      Object.assign(task, updates);
+      await this.saveGlobalTasks();
+    }
+    return task;
+  },
+
+  async addTask(slot, title, endSlot) {
     if (!this.dayData) return;
     const task = {
       id: generateId(),
       slot,
+      endSlot: endSlot || null,
       title,
       completed: false,
       createdAt: new Date().toISOString(),
@@ -62,6 +115,17 @@ const Store = {
     const task = this.dayData.tasks.find(t => t.id === id);
     if (task) {
       task.completed = !task.completed;
+      task.completedAt = task.completed ? new Date().toISOString() : null;
+      await this.saveTasks();
+    }
+    return task;
+  },
+
+  async updateTask(id, updates) {
+    if (!this.dayData) return;
+    const task = this.dayData.tasks.find(t => t.id === id);
+    if (task) {
+      Object.assign(task, updates);
       await this.saveTasks();
     }
     return task;
@@ -71,6 +135,24 @@ const Store = {
     if (!this.dayData) return;
     const task = this.dayData.tasks.find(t => t.id === id);
     if (task) {
+      if (task.endSlot) {
+        // Preserve duration: calculate offset and shift endSlot too
+        // This requires knowing allSlots, so we compute from config
+        const config = this.config;
+        const slots = [];
+        for (let h = config.startHour; h <= config.endHour; h++) {
+          slots.push(`${String(h).padStart(2, '0')}:00`);
+          if (h < config.endHour) slots.push(`${String(h).padStart(2, '0')}:30`);
+        }
+        const oldStart = slots.indexOf(task.slot);
+        const oldEnd = slots.indexOf(task.endSlot);
+        const newStart = slots.indexOf(newSlot);
+        if (oldStart !== -1 && oldEnd !== -1 && newStart !== -1) {
+          const duration = oldEnd - oldStart;
+          const newEnd = newStart + duration;
+          task.endSlot = newEnd < slots.length ? slots[newEnd] : null;
+        }
+      }
       task.slot = newSlot;
       await this.saveTasks();
     }
@@ -79,7 +161,24 @@ const Store = {
 
   getTasksForSlot(slot) {
     if (!this.dayData) return [];
-    return this.dayData.tasks.filter(t => t.slot === slot);
+    return this.dayData.tasks.filter(t => {
+      if (t.slot === slot) return true;
+      // Multi-slot: task spans from t.slot to t.endSlot
+      if (t.endSlot && t.slot <= slot && slot <= t.endSlot) return true;
+      return false;
+    });
+  },
+
+  isTaskStart(task, slot) {
+    return task.slot === slot;
+  },
+
+  getTaskSlotCount(task, allSlots) {
+    if (!task.endSlot) return 1;
+    const startIdx = allSlots.indexOf(task.slot);
+    const endIdx = allSlots.indexOf(task.endSlot);
+    if (startIdx === -1 || endIdx === -1) return 1;
+    return endIdx - startIdx + 1;
   },
 
   todayStr,
