@@ -28,6 +28,11 @@ let globalTasksCollapsed = false;
 // Pin state — when pinned, window won't auto-collapse
 let pinned = false;
 
+// Connection drag state (for creating dependencies)
+let connDragging = false;
+let connSourceTaskId = null;
+let connSourceEl = null;
+
 // Edge resize state (right edge of window)
 let edgeDragging = false;
 let edgeDragStartX = 0;
@@ -257,6 +262,27 @@ function renderTimeline() {
       taskEl.appendChild(handleTop);
       taskEl.appendChild(titleWrap);
       taskEl.appendChild(handleBottom);
+
+      // Connection points for dependency dragging
+      const connTop = document.createElement('div');
+      connTop.className = 'conn-point conn-top';
+      connTop.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        startConnDrag(task.id, taskEl);
+      });
+
+      const connBottom = document.createElement('div');
+      connBottom.className = 'conn-point conn-bottom';
+      connBottom.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        startConnDrag(task.id, taskEl);
+      });
+
+      taskEl.appendChild(connTop);
+      taskEl.appendChild(connBottom);
+
       content.appendChild(taskEl);
     }
 
@@ -277,6 +303,8 @@ function renderTimeline() {
   requestAnimationFrame(() => {
     fixMultiSlotHeights();
     positionTimeIndicator();
+    createDependencySvg();
+    renderDependencyLines();
   });
 }
 
@@ -360,10 +388,156 @@ function positionTimeIndicator() {
   slotEl.appendChild(indicator);
 }
 
+// --- Dependency lines ---
+
+function createDependencySvg() {
+  const slotsContainer = document.getElementById('slots');
+  let svg = slotsContainer.querySelector('.dependency-svg');
+  if (!svg) {
+    svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.classList.add('dependency-svg');
+    // Arrowhead marker
+    const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+    const marker = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+    marker.setAttribute('id', 'arrowhead');
+    marker.setAttribute('markerWidth', '8');
+    marker.setAttribute('markerHeight', '6');
+    marker.setAttribute('refX', '8');
+    marker.setAttribute('refY', '3');
+    marker.setAttribute('orient', 'auto');
+    const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    polygon.setAttribute('points', '0 0, 8 3, 0 6');
+    polygon.setAttribute('fill', '#8888cc');
+    marker.appendChild(polygon);
+    defs.appendChild(marker);
+    svg.appendChild(defs);
+    slotsContainer.appendChild(svg);
+  }
+  svg.style.height = slotsContainer.scrollHeight + 'px';
+}
+
+function renderDependencyLines() {
+  const slotsContainer = document.getElementById('slots');
+  const svg = slotsContainer.querySelector('.dependency-svg');
+  if (!svg) return;
+
+  // Clear existing lines (keep defs)
+  svg.querySelectorAll('.dep-line').forEach(el => el.remove());
+
+  const tasks = Store.dayData ? Store.dayData.tasks : [];
+  const containerRect = slotsContainer.getBoundingClientRect();
+
+  for (const task of tasks) {
+    if (!task.deps || task.deps.length === 0) continue;
+    const depEl = slotsContainer.querySelector(`.task-block[data-task-id="${task.id}"]`);
+    if (!depEl) continue;
+
+    for (const predId of task.deps) {
+      const predEl = slotsContainer.querySelector(`.task-block[data-task-id="${predId}"]`);
+      if (!predEl) continue;
+
+      const predRect = predEl.getBoundingClientRect();
+      const depRect = depEl.getBoundingClientRect();
+
+      // Coordinates relative to slotsContainer (account for scroll)
+      const x1 = predRect.left + predRect.width / 2 - containerRect.left;
+      const y1 = predRect.bottom - containerRect.top + slotsContainer.scrollTop;
+      const x2 = depRect.left + depRect.width / 2 - containerRect.left;
+      const y2 = depRect.top - containerRect.top + slotsContainer.scrollTop;
+
+      const dy = Math.abs(y2 - y1);
+      const cp = Math.max(dy * 0.4, 20);
+
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', `M ${x1} ${y1} C ${x1} ${y1 + cp}, ${x2} ${y2 - cp}, ${x2} ${y2}`);
+      path.classList.add('dep-line');
+      path.setAttribute('marker-end', 'url(#arrowhead)');
+      path.style.pointerEvents = 'stroke';
+
+      // Right-click to remove
+      path.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        showDepContextMenu(e.clientX, e.clientY, predId, task.id);
+      });
+
+      // Double-click to remove
+      path.addEventListener('dblclick', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        await Store.removeDependency(predId, task.id);
+        renderTimeline();
+      });
+
+      svg.appendChild(path);
+    }
+  }
+}
+
+function showDepContextMenu(x, y, predId, depId) {
+  closeContextMenu();
+
+  const menu = document.createElement('div');
+  menu.className = 'context-menu';
+  menu.style.left = x + 'px';
+  menu.style.top = y + 'px';
+  menu.id = 'context-menu';
+
+  const removeItem = document.createElement('div');
+  removeItem.className = 'menu-item danger';
+  removeItem.textContent = 'Remove Dependency';
+  removeItem.addEventListener('click', async () => {
+    await Store.removeDependency(predId, depId);
+    closeContextMenu();
+    renderTimeline();
+  });
+  menu.appendChild(removeItem);
+
+  document.body.appendChild(menu);
+
+  setTimeout(() => {
+    document.addEventListener('click', closeContextMenu, { once: true });
+  }, 0);
+}
+
+// --- Connection drag ---
+
+function startConnDrag(taskId, taskEl) {
+  connDragging = true;
+  connSourceTaskId = taskId;
+  connSourceEl = taskEl;
+  document.body.classList.add('conn-dragging');
+}
+
 // --- Global mouse tracking ---
 
 document.addEventListener('mousemove', (e) => {
   const slot = getSlotFromY(e.clientY);
+
+  // Connection drag — draw temp line
+  if (connDragging && connSourceEl) {
+    const slotsContainer = document.getElementById('slots');
+    const svg = slotsContainer.querySelector('.dependency-svg');
+    if (svg) {
+      let tempLine = svg.querySelector('.dep-line-temp');
+      if (!tempLine) {
+        tempLine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        tempLine.classList.add('dep-line-temp');
+        svg.appendChild(tempLine);
+      }
+      const containerRect = slotsContainer.getBoundingClientRect();
+      const srcRect = connSourceEl.getBoundingClientRect();
+      const x1 = srcRect.left + srcRect.width / 2 - containerRect.left;
+      const y1 = srcRect.bottom - containerRect.top + slotsContainer.scrollTop;
+      const x2 = e.clientX - containerRect.left;
+      const y2 = e.clientY - containerRect.top + slotsContainer.scrollTop;
+      const dy = Math.abs(y2 - y1);
+      const cp = Math.max(dy * 0.4, 20);
+      tempLine.setAttribute('d', `M ${x1} ${y1} C ${x1} ${y1 + cp}, ${x2} ${y2 - cp}, ${x2} ${y2}`);
+    }
+    return;
+  }
+
   if (!slot) return;
 
   // Drag-select highlight
@@ -405,6 +579,31 @@ document.addEventListener('mousemove', (e) => {
 });
 
 document.addEventListener('mouseup', async (e) => {
+  // Finish connection drag
+  if (connDragging) {
+    connDragging = false;
+    document.body.classList.remove('conn-dragging');
+    // Remove temp line
+    const slotsContainer = document.getElementById('slots');
+    const svg = slotsContainer.querySelector('.dependency-svg');
+    if (svg) {
+      const tempLine = svg.querySelector('.dep-line-temp');
+      if (tempLine) tempLine.remove();
+    }
+    // Check if dropped on a connection point of another task
+    const target = document.elementFromPoint(e.clientX, e.clientY);
+    if (target) {
+      const targetTask = target.closest('.task-block');
+      if (targetTask && targetTask.dataset.taskId !== connSourceTaskId) {
+        await Store.addDependency(connSourceTaskId, targetTask.dataset.taskId);
+        renderTimeline();
+      }
+    }
+    connSourceTaskId = null;
+    connSourceEl = null;
+    return;
+  }
+
   // Finish drag-select (new task creation)
   if (dragSelecting) {
     dragSelecting = false;
@@ -562,6 +761,18 @@ function showContextMenu(x, y, taskId) {
     showDetailsEditor(taskId, 'timeline');
   });
   menu.appendChild(detailsItem);
+
+  // Next Day
+  const nextDayItem = document.createElement('div');
+  nextDayItem.className = 'menu-item';
+  nextDayItem.textContent = 'Next Day';
+  nextDayItem.addEventListener('click', async () => {
+    await Store.moveTaskToNextDay(taskId);
+    closeContextMenu();
+    renderTimeline();
+    updateExpandWidth();
+  });
+  menu.appendChild(nextDayItem);
 
   // Delete
   const deleteItem = document.createElement('div');
@@ -737,7 +948,7 @@ function setupWindowBehavior() {
   });
 
   document.body.addEventListener('mouseleave', () => {
-    if (!pinned && !dragSelecting && !taskDragging && !edgeResizing && !edgeDragging && !isEditing()) {
+    if (!pinned && !connDragging && !dragSelecting && !taskDragging && !edgeResizing && !edgeDragging && !isEditing()) {
       WindowControl.scheduleCollapse();
     }
   });

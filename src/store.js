@@ -7,6 +7,14 @@ function todayStr() {
     String(d.getDate()).padStart(2, '0');
 }
 
+function nextDayStr(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + 1);
+  return d.getFullYear() + '-' +
+    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
+}
+
 function generateId() {
   return Math.random().toString(36).substring(2, 8);
 }
@@ -98,6 +106,7 @@ const Store = {
       title,
       completed: false,
       createdAt: new Date().toISOString(),
+      deps: [],
     };
     this.dayData.tasks.push(task);
     await this.saveTasks();
@@ -107,6 +116,12 @@ const Store = {
   async deleteTask(id) {
     if (!this.dayData) return;
     this.dayData.tasks = this.dayData.tasks.filter(t => t.id !== id);
+    // Clean up dangling dependency references
+    for (const t of this.dayData.tasks) {
+      if (t.deps && t.deps.length > 0) {
+        t.deps = t.deps.filter(d => d !== id);
+      }
+    }
     await this.saveTasks();
   },
 
@@ -157,6 +172,81 @@ const Store = {
       await this.saveTasks();
     }
     return task;
+  },
+
+  async addDependency(taskIdA, taskIdB) {
+    if (!this.dayData) return;
+    const taskA = this.dayData.tasks.find(t => t.id === taskIdA);
+    const taskB = this.dayData.tasks.find(t => t.id === taskIdB);
+    if (!taskA || !taskB || taskIdA === taskIdB) return;
+
+    // Determine which is the predecessor (earlier slot) and which is the dependent
+    const config = this.config;
+    const slots = [];
+    for (let h = config.startHour; h <= config.endHour; h++) {
+      slots.push(`${String(h).padStart(2, '0')}:00`);
+      if (h < config.endHour) slots.push(`${String(h).padStart(2, '0')}:30`);
+    }
+    const idxA = slots.indexOf(taskA.slot);
+    const idxB = slots.indexOf(taskB.slot);
+
+    let predId, depTask;
+    if (idxA < idxB) {
+      predId = taskIdA;
+      depTask = taskB;
+    } else if (idxB < idxA) {
+      predId = taskIdB;
+      depTask = taskA;
+    } else {
+      // Same slot — use createdAt as tiebreaker
+      if (taskA.createdAt <= taskB.createdAt) {
+        predId = taskIdA;
+        depTask = taskB;
+      } else {
+        predId = taskIdB;
+        depTask = taskA;
+      }
+    }
+
+    if (!depTask.deps) depTask.deps = [];
+    if (!depTask.deps.includes(predId)) {
+      depTask.deps.push(predId);
+      await this.saveTasks();
+    }
+  },
+
+  async removeDependency(predId, depId) {
+    if (!this.dayData) return;
+    const depTask = this.dayData.tasks.find(t => t.id === depId);
+    if (depTask && depTask.deps) {
+      depTask.deps = depTask.deps.filter(d => d !== predId);
+      await this.saveTasks();
+    }
+  },
+
+  async moveTaskToNextDay(id) {
+    if (!this.dayData) return;
+    const task = this.dayData.tasks.find(t => t.id === id);
+    if (!task) return;
+
+    // Load next day's data
+    const nextDate = nextDayStr(this.dayData.date);
+    const nextDayData = await invoke('load_tasks', { date: nextDate });
+
+    // Clone task to next day (reset completion, strip deps)
+    const movedTask = { ...task, deps: [], completed: false, completedAt: null };
+    nextDayData.tasks.push(movedTask);
+    await invoke('save_tasks', { data: nextDayData });
+
+    // Remove from current day
+    this.dayData.tasks = this.dayData.tasks.filter(t => t.id !== id);
+    // Clean up dangling dependency references
+    for (const t of this.dayData.tasks) {
+      if (t.deps && t.deps.length > 0) {
+        t.deps = t.deps.filter(d => d !== id);
+      }
+    }
+    await this.saveTasks();
   },
 
   getTasksForSlot(slot) {

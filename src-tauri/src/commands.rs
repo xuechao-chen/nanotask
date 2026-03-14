@@ -16,6 +16,8 @@ pub struct Task {
     pub created_at: String,
     #[serde(rename = "completedAt", default, skip_serializing_if = "Option::is_none")]
     pub completed_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deps: Option<Vec<String>>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

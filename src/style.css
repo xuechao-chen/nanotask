@@ -269,6 +269,7 @@ body.edge-resizing * {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+  position: relative;
 }
 
 .slots::-webkit-scrollbar {
@@ -809,4 +810,81 @@ body.dragging .task-body {
 
 .details-btn.save:hover {
   background: #7474c4;
+}
+
+/* Dependency SVG overlay */
+.dependency-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  z-index: 60;
+}
+
+.dependency-svg .dep-line {
+  fill: none;
+  stroke: #8888cc;
+  stroke-width: 1.5;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.dependency-svg .dep-line:hover {
+  stroke: #aaaaee;
+  stroke-width: 2.5;
+}
+
+.dependency-svg .dep-line-temp {
+  fill: none;
+  stroke: #8888cc;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+
+/* Connection points on task blocks */
+.conn-point {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #8888cc;
+  border: 1.5px solid #aaaaee;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 70;
+  cursor: crosshair;
+  transition: opacity 0.12s;
+}
+
+.conn-top {
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.conn-bottom {
+  bottom: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.task-block:hover .conn-point,
+body.conn-dragging .conn-point {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+body.conn-dragging .task-block .conn-point {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+body.conn-dragging {
+  cursor: crosshair !important;
+}
+
+body.conn-dragging * {
+  cursor: crosshair !important;
 }
